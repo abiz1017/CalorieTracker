@@ -193,7 +193,7 @@ export function countConflictingAdds(existing, added) {
   }
   return added.filter(meal => {
     const recorded = byName.get(mealNameKey(meal));
-    return recorded && !recorded.has(JSON.stringify(nutrientValues(meal)));
+    return recorded && (recorded.size > 1 || !recorded.has(JSON.stringify(nutrientValues(meal))));
   }).length;
 }
 
