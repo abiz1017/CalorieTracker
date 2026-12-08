@@ -173,7 +173,28 @@ export async function parseImport(text) {
 }
 
 function contentKey(meal) {
-  return JSON.stringify([meal.date, meal.name.toLowerCase(), ...metrics.flatMap(field => [meal[field], meal.estimated[field]])]);
+  return JSON.stringify([meal.date, meal.name.toLowerCase(), ...nutrientValues(meal)]);
+}
+
+function mealNameKey(meal) {
+  return JSON.stringify([meal.date, meal.name.toLowerCase()]);
+}
+
+function nutrientValues(meal) {
+  return metrics.flatMap(field => [meal[field], meal.estimated[field]]);
+}
+
+export function countConflictingAdds(existing, added) {
+  const byName = new Map();
+  for (const meal of existing) {
+    const key = mealNameKey(meal);
+    if (!byName.has(key)) byName.set(key, new Set());
+    byName.get(key).add(JSON.stringify(nutrientValues(meal)));
+  }
+  return added.filter(meal => {
+    const recorded = byName.get(mealNameKey(meal));
+    return recorded && !recorded.has(JSON.stringify(nutrientValues(meal)));
+  }).length;
 }
 
 const csvIdPrefix = 'csv-';
