@@ -115,6 +115,8 @@ label input:not([type="checkbox"]), label textarea { margin-top: 5px; font-weigh
 .actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 16px; }
 .quiet.danger { color: var(--danger); }
 .notice { color: var(--accent); background: var(--subtle); border-radius: 8px; padding: 8px 12px; font-size: .9rem; margin-bottom: 12px; }
+.save-feedback:not(:empty) { color: var(--accent); background: var(--subtle); border-radius: 8px; padding: 8px 12px; font-size: .875rem; margin-top: 10px; overflow-wrap: anywhere; }
+.save-feedback strong { display: block; margin-bottom: 4px; }
 footer { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding-top: 15px; }
 footer button { flex-shrink: 0; }
 

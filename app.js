@@ -28,23 +28,31 @@ function persist(next) {
   meals = next;
 }
 
+function displayTotal({ value, missing, estimated }, hasMeals) {
+  const quality = [
+    missing ? 'Partial' : '',
+    missing && value !== null ? 'Known values only' : '',
+    missing ? `${missing} ${missing === 1 ? 'meal' : 'meals'} missing` : '',
+    estimated ? 'Includes estimates' : '',
+  ].filter(Boolean).join(' · ');
+  return {
+    amount: value === null ? '—' : (estimated ? '≈' : '') + number.format(value),
+    detail: quality || (hasMeals ? 'All logged meals' : 'No meals logged'),
+  };
+}
+
 function render() {
   const day = summarize(meals, date);
+  $('save-feedback').replaceChildren();
   $('date').value = date;
   $('previous').disabled = date <= '1000-01-01';
   $('next').disabled = date >= '9999-12-31';
   $('today').disabled = date === dateKey();
   for (const field of metrics) {
-    const { value, missing, estimated } = day.totals[field];
-    $(`${field}-value`).textContent = value === null ? '—' : (estimated ? '≈' : '') + number.format(value);
-    const quality = [
-      missing ? 'Partial' : '',
-      missing && value !== null ? 'Known values only' : '',
-      missing ? `${missing} ${missing === 1 ? 'meal' : 'meals'} missing` : '',
-      estimated ? 'Includes estimates' : '',
-    ].filter(Boolean).join(' · ');
-    $(`${field}-detail`).textContent = quality || (day.meals.length ? 'All logged meals' : 'No meals logged');
-    $(`${field}-detail`).classList.toggle('partial', missing > 0);
+    const { amount, detail } = displayTotal(day.totals[field], day.meals.length > 0);
+    $(`${field}-value`).textContent = amount;
+    $(`${field}-detail`).textContent = detail;
+    $(`${field}-detail`).classList.toggle('partial', day.totals[field].missing > 0);
   }
 
   const count = day.meals.length;
@@ -52,6 +60,21 @@ function render() {
   $('empty').hidden = count !== 0;
   $('meal-list').replaceChildren(...day.meals.slice().reverse().map(mealRow));
   $('export').disabled = meals.length === 0;
+}
+
+function showSaveFeedback(message) {
+  const feedback = $('save-feedback');
+  const { totals } = summarize(meals, date);
+  const heading = document.createElement('strong');
+  heading.textContent = `${message} Updated day totals:`;
+  const lines = [['calories', 'Calories', 'kcal'], ['protein', 'Protein', 'g']].map(([field, label, unit]) => {
+    const { amount, detail } = displayTotal(totals[field], true);
+    const line = document.createElement('p');
+    line.textContent = `${label}: ${amount} ${unit} · ${detail}`;
+    return line;
+  });
+  feedback.replaceChildren(heading, ...lines);
+  feedback.scrollIntoView({ block: 'nearest' });
 }
 
 function estimateLabel(meal, field, unit) {
@@ -164,10 +187,12 @@ $('meal-form').addEventListener('submit', event => {
     persist(editingId
       ? latest.map(entry => entry.id === editingId ? { id: editingId, ...meal } : entry)
       : [...latest, { id: crypto.randomUUID(), ...meal }]);
-    notify(editingId ? 'Meal updated.' : 'Meal added.');
+    const result = editingId ? 'Meal updated.' : 'Meal added.';
+    notify('');
     resetEditor();
     render();
-    $('meal-name').focus();
+    $('save-meal').focus({ preventScroll: true });
+    showSaveFeedback(result);
   } catch {
     notify('Could not save the meal. Check that this browser allows local storage.');
   }
