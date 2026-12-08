@@ -85,3 +85,11 @@ test('flag a changed amount for an existing same-day meal, not an exact repeat o
   assert.equal(countConflictingAdds(original, additions), 1);
   assert.equal(countConflictingAdds(original, original), 0);
 });
+
+test('warn when an added CSV row matches one portion but differs from another', async () => {
+  const csv = rows => parseImport('Date,Name,Calories\n' + rows.map(value => `2024-03-10,Soup,${value}`).join('\n'));
+  const existing = mergeMeals([], await csv([100, 120]));
+  const additions = mergeMeals(existing, await csv([120, 120])).slice(existing.length);
+  assert.equal(additions.length, 1);
+  assert.equal(countConflictingAdds(existing, additions), 1);
+});
