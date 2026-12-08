@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dateKey, normalizeMeal, parseDate, parseImport, readBackup, encodeBackup, mergeMeals, shiftDay, summarize } from '../meals.mjs';
+import { dateKey, normalizeMeal, parseDate, parseImport, readBackup, encodeBackup, mergeMeals, countConflictingAdds, shiftDay, summarize } from '../meals.mjs';
 
 const date = '2024-03-10';
 const meal = (name, nutrients = {}, day = date) => normalizeMeal({ name, date: day, ...nutrients });
@@ -75,4 +75,13 @@ test('a backup with corrected values can update a matching meal ID', async () =>
   assert.equal(merged.length, 1);
   assert.equal(merged[0].protein, 12);
   assert.equal(original[0].protein, null);
+});
+
+test('flag a changed amount for an existing same-day meal, not an exact repeat or a different day', async () => {
+  const original = mergeMeals([], await parseImport('Date,Name,Protein\n2024-03-10,Soup,28.5'));
+  const incoming = await parseImport('Date,Name,Protein\n2024-03-10,Soup,28.5\n2024-03-10,soup,~20\n2024-03-11,Soup,20');
+  const additions = mergeMeals(original, incoming).slice(original.length);
+  assert.equal(additions.length, 2);
+  assert.equal(countConflictingAdds(original, additions), 1);
+  assert.equal(countConflictingAdds(original, original), 0);
 });

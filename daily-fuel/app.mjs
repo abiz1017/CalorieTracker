@@ -1,4 +1,4 @@
-import { dateKey, shiftDay, parseDate, normalizeMeal, summarize, parseImport, readBackup, encodeBackup, mergeMeals, maxImportBytes, metrics } from './meals.mjs';
+import { dateKey, shiftDay, parseDate, normalizeMeal, summarize, parseImport, readBackup, encodeBackup, mergeMeals, countConflictingAdds, maxImportBytes, metrics } from './meals.mjs';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'daily-fuel.meals.v1';
@@ -32,7 +32,9 @@ function render() {
     const { value, missing, estimated } = day.totals[field];
     $(`${field}-value`).textContent = value === null ? '—' : (estimated ? '≈' : '') + number.format(value);
     const quality = [
-      missing ? `Partial · ${missing} ${missing === 1 ? 'meal' : 'meals'} missing` : '',
+      missing ? 'Partial' : '',
+      missing && value !== null ? 'Known values only' : '',
+      missing ? `${missing} ${missing === 1 ? 'meal' : 'meals'} missing` : '',
       estimated ? 'Includes estimates' : '',
     ].filter(Boolean).join(' · ');
     $(`${field}-detail`).textContent = quality || (day.meals.length ? 'All logged meals' : 'No meals logged');
@@ -186,6 +188,12 @@ $('import-form').addEventListener('submit', async event => {
     const next = mergeMeals(previous, incoming);
     const added = next.length - previous.length;
     const updated = previous.filter((meal, index) => meal !== next[index]).length;
+    const conflicts = countConflictingAdds(previous, next.slice(previous.length));
+    if (conflicts) {
+      const warning = conflicts === 1 ? 'One new entry has' : `${conflicts} new entries have`;
+      const separate = conflicts === 1 ? 'a separate entry' : 'separate entries';
+      if (!window.confirm(`${warning} the same date and meal name as an existing entry, but different nutrition. This will add ${separate}. If you meant to make a correction, cancel and edit the existing meal instead. Continue?`)) return;
+    }
     if (updated && !window.confirm(`Update ${updated} matching ${updated === 1 ? 'meal' : 'meals'} with values from this backup?`)) return;
     persist(next);
     dialog.close();
