@@ -187,15 +187,21 @@ $('import-form').addEventListener('submit', async event => {
     const previous = load();
     const next = mergeMeals(previous, incoming);
     const added = next.length - previous.length;
-    const updated = previous.filter((meal, index) => meal !== next[index]).length;
+    const replaced = previous.filter((meal, index) => meal !== next[index]);
+    const updated = replaced.length;
+    const replacesEditedMeal = replaced.some(meal => meal.id === editingId);
     const conflicts = countConflictingAdds(previous, next.slice(previous.length));
     if (conflicts) {
       const warning = conflicts === 1 ? 'One new entry has' : `${conflicts} new entries have`;
       const separate = conflicts === 1 ? 'a separate entry' : 'separate entries';
       if (!window.confirm(`${warning} the same date and meal name as an existing entry, but different nutrition. This will add ${separate}. If you meant to make a correction, cancel and edit the existing meal instead. Continue?`)) return;
     }
-    if (updated && !window.confirm(`Update ${updated} matching ${updated === 1 ? 'meal' : 'meals'} with values from this backup?`)) return;
+    if (updated) {
+      const editWarning = replacesEditedMeal ? ' This will close the open edit.' : '';
+      if (!window.confirm(`Update ${updated} matching ${updated === 1 ? 'meal' : 'meals'} with values from this backup?${editWarning}`)) return;
+    }
     persist(next);
+    if (replacesEditedMeal) resetEditor();
     dialog.close();
     const newest = incoming.meals.map(meal => meal.date).sort().at(-1);
     if (!incoming.meals.some(meal => meal.date === date)) navigate(newest);
