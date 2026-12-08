@@ -162,42 +162,69 @@ export function encodeBackup(meals) {
   return serialized;
 }
 
-export function parseImport(text) {
+export async function parseImport(text) {
   const trimmed = text.trim();
   if (!trimmed) throw new Error('Choose a file or paste your meal log.');
   if (new Blob([text]).size > maxImportBytes) throw new Error('Choose a file no larger than 16 MB.');
-  const meals = trimmed.startsWith('{') ? readBackup(trimmed) : fromCsv(trimmed);
+  const format = trimmed.startsWith('{') ? 'backup' : 'csv';
+  const meals = format === 'backup' ? readBackup(trimmed) : await identifyCsvRows(fromCsv(trimmed));
   if (!meals.length) throw new Error('No meals found in this import.');
-  return meals;
+  return { format, meals };
 }
 
 function contentKey(meal) {
   return JSON.stringify([meal.date, meal.name.toLowerCase(), ...metrics.flatMap(field => [meal[field], meal.estimated[field]])]);
 }
 
-export function mergeMeals(existing, incoming, makeId) {
+const csvIdPrefix = 'csv-';
+
+async function identifyCsvRows(meals) {
+  const rows = [];
+  const occurrences = new Map();
+  const encoder = new TextEncoder();
+  for (const meal of meals) {
+    const key = contentKey(meal);
+    let repeat = occurrences.get(key);
+    if (!repeat) {
+      const digest = await crypto.subtle.digest('SHA-256', encoder.encode(key));
+      const hash = Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+      repeat = { hash, count: 0 };
+      occurrences.set(key, repeat);
+    }
+    rows.push({ id: `${csvIdPrefix}${repeat.hash}-${++repeat.count}`, ...meal });
+  }
+  return rows;
+}
+
+export function mergeMeals(existing, { format, meals: incoming }) {
   const merged = [...existing];
   const positions = new Map(existing.map((meal, index) => [meal.id, index]));
   const counts = new Map();
-  for (const meal of existing) {
-    const key = contentKey(meal);
-    counts.set(key, (counts.get(key) || 0) + 1);
+  if (format === 'csv') {
+    for (const meal of existing) {
+      if (meal.id.startsWith(csvIdPrefix)) continue;
+      const key = contentKey(meal);
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
   }
   for (const meal of incoming) {
-    if (meal.id) {
-      const index = positions.get(meal.id);
-      if (index === undefined) {
-        positions.set(meal.id, merged.length);
-        merged.push(meal);
-      } else if (JSON.stringify(meal) !== JSON.stringify(merged[index])) {
+    const index = positions.get(meal.id);
+    if (index !== undefined) {
+      if (format === 'backup' && JSON.stringify(meal) !== JSON.stringify(merged[index])) {
         merged[index] = meal;
       }
-    } else {
+      continue;
+    }
+    if (format === 'csv') {
       const key = contentKey(meal);
       const count = counts.get(key) || 0;
-      if (count > 0) counts.set(key, count - 1);
-      else merged.push({ id: makeId(), ...meal });
+      if (count > 0) {
+        counts.set(key, count - 1);
+        continue;
+      }
     }
+    positions.set(meal.id, merged.length);
+    merged.push(meal);
   }
   return merged;
 }

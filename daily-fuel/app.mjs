@@ -180,17 +180,17 @@ $('import-form').addEventListener('submit', async event => {
     const file = $('import-file').files[0];
     if (file?.size > maxImportBytes) throw new Error('Choose a file no larger than 16 MB.');
     if (file && $('import-text').value.trim()) throw new Error('Choose either a file or pasted text, not both.');
-    const incoming = parseImport(file ? await file.text() : $('import-text').value);
+    const incoming = await parseImport(file ? await file.text() : $('import-text').value);
     if (!dialog.open) return;
     const previous = load();
-    const next = mergeMeals(previous, incoming, () => crypto.randomUUID());
+    const next = mergeMeals(previous, incoming);
     const added = next.length - previous.length;
     const updated = previous.filter((meal, index) => meal !== next[index]).length;
     if (updated && !window.confirm(`Update ${updated} matching ${updated === 1 ? 'meal' : 'meals'} with values from this backup?`)) return;
     persist(next);
     dialog.close();
-    const newest = incoming.map(meal => meal.date).sort().at(-1);
-    if (!incoming.some(meal => meal.date === date)) navigate(newest);
+    const newest = incoming.meals.map(meal => meal.date).sort().at(-1);
+    if (!incoming.meals.some(meal => meal.date === date)) navigate(newest);
     else render();
     const result = [
       added ? `Imported ${added} ${added === 1 ? 'meal' : 'meals'}.` : '',

@@ -35,44 +35,43 @@ test('unknown, zero, partial and estimated values stay distinct per day and nutr
   assert.throws(() => meal('A', { calories: Infinity }));
 });
 
-test('CSV handles Notion-style headers, quoting, multiline names, estimates and missing fields', () => {
-  const imported = parseImport('\uFEFFDate,Meal Name,Calories (kcal),Protein (g),Estimated\r\n'
+test('CSV handles Notion-style headers, quoting, multiline names, estimates and missing fields', async () => {
+  const imported = await parseImport('\uFEFFDate,Meal Name,Calories (kcal),Protein (g),Estimated\r\n'
     + '"March 10, 2024","Oats, ""yogurt""\n and fruit","~1,000",,\r\n'
     + '2024-03-11,Soup,0,20 g,true\r\n');
-  assert.deepEqual(imported, [
+  assert.deepEqual(imported.meals.map(({ id, ...entry }) => entry), [
     meal('Oats, "yogurt"\n and fruit', { calories: 1000, estimated: { calories: true } }),
     meal('Soup', { calories: 0, protein: 20, estimated: { calories: true, protein: true } }, '2024-03-11'),
   ]);
-  assert.throws(() => parseImport('Date,Name,Protein\n2024-02-30,A,12'), /CSV row 2/);
-  assert.throws(() => parseImport('Date,Name,Protein\n2024-03-10,A,-12'), /CSV row 2/);
-  assert.throws(() => parseImport('Date,Name,Protein\n2024-03-10,"open'), /unclosed/);
+  await assert.rejects(parseImport('Date,Name,Protein\n2024-02-30,A,12'), /CSV row 2/);
+  await assert.rejects(parseImport('Date,Name,Protein\n2024-03-10,A,-12'), /CSV row 2/);
+  await assert.rejects(parseImport('Date,Name,Protein\n2024-03-10,"open'), /unclosed/);
 });
 
-test('reimport preserves legitimate duplicate rows without duplicating the import', () => {
-  const incoming = [meal('Soup'), meal('Soup')];
-  let id = 0;
-  const nextId = () => String(++id);
-  const firstImport = mergeMeals([], incoming, nextId);
+test('reimport keeps separate duplicate rows and never re-adds edited imports', async () => {
+  const csv = 'Date,Name,Protein\n2024-03-10,Soup,\n2024-03-10,Soup,';
+  const firstImport = mergeMeals([], await parseImport(csv));
   assert.equal(firstImport.length, 2);
-  assert.deepEqual(mergeMeals(firstImport, incoming, nextId), firstImport);
-  const backup = JSON.stringify({ version: 1, meals: firstImport });
-  assert.deepEqual(readBackup(backup), firstImport);
-  assert.deepEqual(mergeMeals(firstImport, parseImport(backup), nextId), firstImport);
+  const edited = [{ ...firstImport[0], protein: 12 }, firstImport[1]];
+  assert.deepEqual(mergeMeals(edited, await parseImport(csv)), edited);
+  const backup = encodeBackup(edited);
+  assert.deepEqual(readBackup(backup), edited);
+  assert.deepEqual(mergeMeals(edited, await parseImport(backup)), edited);
 });
 
-test('a browser backup larger than the former 2 MB import limit can be restored', () => {
+test('a browser backup larger than the former 2 MB import limit can be restored', async () => {
   const entries = Array.from({ length: 8_000 }, (_, i) => ({
     id: String(i), ...meal('A'.repeat(180), { calories: 20, protein: 4 }),
   }));
   const backup = encodeBackup(entries);
   assert.ok(new Blob([backup]).size > 2_000_000);
-  assert.deepEqual(parseImport(backup), entries);
+  assert.deepEqual((await parseImport(backup)).meals, entries);
 });
 
-test('a backup with corrected values can update a matching meal ID', () => {
+test('a backup with corrected values can update a matching meal ID', async () => {
   const original = [{ id: 'a', ...meal('Soup', { calories: 100 }) }];
   const backup = encodeBackup([{ id: 'a', ...meal('Soup', { calories: 100, protein: 12 }) }]);
-  const merged = mergeMeals(original, parseImport(backup), () => 'unused');
+  const merged = mergeMeals(original, await parseImport(backup));
   assert.equal(merged.length, 1);
   assert.equal(merged[0].protein, 12);
   assert.equal(original[0].protein, null);
