@@ -2,6 +2,32 @@
 
 A lightweight personal calorie/macro dashboard with a ChatGPT-facing MCP endpoint.
 
+## Daily Fuel (private Devin App)
+
+Daily Fuel is a separate, static calorie and protein tracker. Run it with Node.js 22+:
+
+```bash
+npm run start:daily-fuel
+node --test daily-fuel/test/*.test.mjs
+```
+
+Open `http://localhost:3100` (override with `PORT`). Deploy **this** command, not
+the legacy server below. The static server has no access to the shared data
+file or legacy MCP and API routes.
+
+Meals and imports are read only by the browser and saved in its local storage.
+The app has no accounts, sync, or live Notion connection. Anyone sharing the
+same browser profile can see its meals. Use **Export backup** before clearing
+browser data or to manually transfer meals to another device.
+
+Import a CSV with `Date,Name,Calories,Protein`, or a JSON backup made by Daily
+Fuel. The app keeps blank nutrients unknown, reports partial totals for missing
+values, and marks estimates independently. Prefix an estimate with `~`, or
+add an `Estimated` column with `true` to mark all populated values on that row.
+An exact CSV reimport skips already recorded rows. If a new row has the same
+date and meal name but different nutrition, review the warning before adding
+it as a separate entry. Edit the existing entry to correct it instead.
+
 ## What it does
 
 - Shows today's calories and protein/carbs/fat against daily targets.
