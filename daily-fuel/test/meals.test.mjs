@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { dateKey, normalizeMeal, parseDate, parseImport, readBackup, mergeMeals, shiftDay, summarize } from '../meals.mjs';
+import { dateKey, normalizeMeal, parseDate, parseImport, readBackup, encodeBackup, mergeMeals, shiftDay, summarize } from '../meals.mjs';
 
 const date = '2024-03-10';
 const meal = (name, nutrients = {}, day = date) => normalizeMeal({ name, date: day, ...nutrients });
@@ -58,4 +58,13 @@ test('reimport preserves legitimate duplicate rows without duplicating the impor
   const backup = JSON.stringify({ version: 1, meals: firstImport });
   assert.deepEqual(readBackup(backup), firstImport);
   assert.deepEqual(mergeMeals(firstImport, parseImport(backup), nextId), firstImport);
+});
+
+test('a browser backup larger than the former 2 MB import limit can be restored', () => {
+  const entries = Array.from({ length: 8_000 }, (_, i) => ({
+    id: String(i), ...meal('A'.repeat(180), { calories: 20, protein: 4 }),
+  }));
+  const backup = encodeBackup(entries);
+  assert.ok(new Blob([backup]).size > 2_000_000);
+  assert.deepEqual(parseImport(backup), entries);
 });

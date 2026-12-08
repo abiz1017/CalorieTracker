@@ -1,4 +1,5 @@
 export const metrics = ['calories', 'protein'];
+export const maxImportBytes = 16_000_000;
 const limits = { calories: 100000, protein: 10000 };
 const months = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
 
@@ -155,10 +156,16 @@ export function readBackup(text) {
   });
 }
 
+export function encodeBackup(meals) {
+  const serialized = JSON.stringify({ version: 1, meals });
+  if (new Blob([serialized]).size > maxImportBytes) throw new Error('This meal log is too large to save.');
+  return serialized;
+}
+
 export function parseImport(text) {
   const trimmed = text.trim();
   if (!trimmed) throw new Error('Choose a file or paste your meal log.');
-  if (trimmed.length > 2_000_000) throw new Error('Choose a file smaller than 2 MB.');
+  if (new Blob([text]).size > maxImportBytes) throw new Error('Choose a file no larger than 16 MB.');
   const meals = trimmed.startsWith('{') ? readBackup(trimmed) : fromCsv(trimmed);
   if (!meals.length) throw new Error('No meals found in this import.');
   return meals;

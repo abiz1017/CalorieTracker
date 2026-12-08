@@ -1,4 +1,4 @@
-import { dateKey, shiftDay, parseDate, normalizeMeal, summarize, parseImport, readBackup, mergeMeals, metrics } from './meals.mjs';
+import { dateKey, shiftDay, parseDate, normalizeMeal, summarize, parseImport, readBackup, encodeBackup, mergeMeals, maxImportBytes, metrics } from './meals.mjs';
 
 const $ = id => document.getElementById(id);
 const storageKey = 'daily-fuel.meals.v1';
@@ -18,7 +18,7 @@ function load() {
 }
 
 function persist(next) {
-  localStorage.setItem(storageKey, JSON.stringify({ version: 1, meals: next }));
+  localStorage.setItem(storageKey, encodeBackup(next));
   meals = next;
 }
 
@@ -178,7 +178,7 @@ $('import-form').addEventListener('submit', async event => {
   submit.disabled = true;
   try {
     const file = $('import-file').files[0];
-    if (file?.size > 2_000_000) throw new Error('Choose a file smaller than 2 MB.');
+    if (file?.size > maxImportBytes) throw new Error('Choose a file no larger than 16 MB.');
     if (file && $('import-text').value.trim()) throw new Error('Choose either a file or pasted text, not both.');
     const incoming = parseImport(file ? await file.text() : $('import-text').value);
     if (!dialog.open) return;
@@ -202,7 +202,7 @@ $('import-form').addEventListener('submit', async event => {
 });
 
 $('export').addEventListener('click', () => {
-  const url = URL.createObjectURL(new Blob([JSON.stringify({ version: 1, meals }, null, 2)], { type: 'application/json' }));
+  const url = URL.createObjectURL(new Blob([encodeBackup(meals)], { type: 'application/json' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = 'daily-fuel-backup.json';
