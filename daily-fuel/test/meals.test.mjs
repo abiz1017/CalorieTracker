@@ -1,0 +1,61 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { dateKey, normalizeMeal, parseDate, parseImport, readBackup, mergeMeals, shiftDay, summarize } from '../meals.mjs';
+
+const date = '2024-03-10';
+const meal = (name, nutrients = {}, day = date) => normalizeMeal({ name, date: day, ...nutrients });
+
+test('local dates, daylight saving transitions, and strict dates', () => {
+  assert.equal(dateKey(new Date(2024, 2, 10, 0, 30)), date);
+  assert.equal(shiftDay(date, -1), '2024-03-09');
+  assert.equal(shiftDay(date, 1), '2024-03-11');
+  assert.equal(parseDate('March 10, 2024'), date);
+  assert.equal(parseDate('3/10/2024'), date);
+  assert.equal(parseDate('2024-03-10T01:30:00-05:00'), date);
+  assert.throws(() => parseDate('2024-02-30'));
+});
+
+test('unknown, zero, partial and estimated values stay distinct per day and nutrient', () => {
+  const entries = [
+    meal('A', { calories: 420, protein: 26, estimated: { calories: true } }),
+    meal('B', { calories: 0 }),
+    meal('C'),
+    meal('D', { calories: 300, protein: 30 }, '2024-03-11'),
+  ];
+  const { meals, totals } = summarize(entries, date);
+  assert.equal(meals.length, 3);
+  assert.deepEqual(totals, {
+    calories: { value: 420, missing: 1, estimated: true },
+    protein: { value: 26, missing: 2, estimated: false },
+  });
+  assert.deepEqual(summarize([meal('A')], date).totals.protein, { value: null, missing: 1, estimated: false });
+  assert.deepEqual(summarize([meal('A', { protein: 0 })], date).totals.protein, { value: 0, missing: 0, estimated: false });
+  assert.deepEqual(summarize([], date).totals.calories, { value: null, missing: 0, estimated: false });
+  assert.throws(() => meal('A', { protein: -5 }));
+  assert.throws(() => meal('A', { calories: Infinity }));
+});
+
+test('CSV handles Notion-style headers, quoting, multiline names, estimates and missing fields', () => {
+  const imported = parseImport('\uFEFFDate,Meal Name,Calories (kcal),Protein (g),Estimated\r\n'
+    + '"March 10, 2024","Oats, ""yogurt""\n and fruit","~1,000",,\r\n'
+    + '2024-03-11,Soup,0,20 g,true\r\n');
+  assert.deepEqual(imported, [
+    meal('Oats, "yogurt"\n and fruit', { calories: 1000, estimated: { calories: true } }),
+    meal('Soup', { calories: 0, protein: 20, estimated: { calories: true, protein: true } }, '2024-03-11'),
+  ]);
+  assert.throws(() => parseImport('Date,Name,Protein\n2024-02-30,A,12'), /CSV row 2/);
+  assert.throws(() => parseImport('Date,Name,Protein\n2024-03-10,A,-12'), /CSV row 2/);
+  assert.throws(() => parseImport('Date,Name,Protein\n2024-03-10,"open'), /unclosed/);
+});
+
+test('reimport preserves legitimate duplicate rows without duplicating the import', () => {
+  const incoming = [meal('Soup'), meal('Soup')];
+  let id = 0;
+  const nextId = () => String(++id);
+  const firstImport = mergeMeals([], incoming, nextId);
+  assert.equal(firstImport.length, 2);
+  assert.deepEqual(mergeMeals(firstImport, incoming, nextId), firstImport);
+  const backup = JSON.stringify({ version: 1, meals: firstImport });
+  assert.deepEqual(readBackup(backup), firstImport);
+  assert.deepEqual(mergeMeals(firstImport, parseImport(backup), nextId), firstImport);
+});
