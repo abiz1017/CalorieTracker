@@ -68,3 +68,12 @@ test('a browser backup larger than the former 2 MB import limit can be restored'
   assert.ok(new Blob([backup]).size > 2_000_000);
   assert.deepEqual(parseImport(backup), entries);
 });
+
+test('a backup with corrected values can update a matching meal ID', () => {
+  const original = [{ id: 'a', ...meal('Soup', { calories: 100 }) }];
+  const backup = encodeBackup([{ id: 'a', ...meal('Soup', { calories: 100, protein: 12 }) }]);
+  const merged = mergeMeals(original, parseImport(backup), () => 'unused');
+  assert.equal(merged.length, 1);
+  assert.equal(merged[0].protein, 12);
+  assert.equal(original[0].protein, null);
+});

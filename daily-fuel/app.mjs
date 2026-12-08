@@ -185,12 +185,18 @@ $('import-form').addEventListener('submit', async event => {
     const previous = load();
     const next = mergeMeals(previous, incoming, () => crypto.randomUUID());
     const added = next.length - previous.length;
+    const updated = previous.filter((meal, index) => meal !== next[index]).length;
+    if (updated && !window.confirm(`Update ${updated} matching ${updated === 1 ? 'meal' : 'meals'} with values from this backup?`)) return;
     persist(next);
     dialog.close();
     const newest = incoming.map(meal => meal.date).sort().at(-1);
     if (!incoming.some(meal => meal.date === date)) navigate(newest);
     else render();
-    notify(added ? `Imported ${added} ${added === 1 ? 'meal' : 'meals'}.` : 'These meals are already in this browser.');
+    const result = [
+      added ? `Imported ${added} ${added === 1 ? 'meal' : 'meals'}.` : '',
+      updated ? `Updated ${updated} ${updated === 1 ? 'meal' : 'meals'}.` : '',
+    ].filter(Boolean).join(' ');
+    notify(result || 'These meals are already in this browser.');
   } catch (error) {
     $('import-error').textContent = error.name === 'SyntaxError' ? 'That is not a valid Daily Fuel JSON backup.'
       : error.name === 'QuotaExceededError' || error.name === 'SecurityError' ? 'Could not save to browser storage.'

@@ -176,24 +176,28 @@ function contentKey(meal) {
 }
 
 export function mergeMeals(existing, incoming, makeId) {
-  const ids = new Set(existing.map(meal => meal.id));
+  const merged = [...existing];
+  const positions = new Map(existing.map((meal, index) => [meal.id, index]));
   const counts = new Map();
   for (const meal of existing) {
     const key = contentKey(meal);
     counts.set(key, (counts.get(key) || 0) + 1);
   }
-  const added = [];
   for (const meal of incoming) {
     if (meal.id) {
-      if (ids.has(meal.id)) continue;
-      ids.add(meal.id);
-      added.push(meal);
+      const index = positions.get(meal.id);
+      if (index === undefined) {
+        positions.set(meal.id, merged.length);
+        merged.push(meal);
+      } else if (JSON.stringify(meal) !== JSON.stringify(merged[index])) {
+        merged[index] = meal;
+      }
     } else {
       const key = contentKey(meal);
       const count = counts.get(key) || 0;
       if (count > 0) counts.set(key, count - 1);
-      else added.push({ id: makeId(), ...meal });
+      else merged.push({ id: makeId(), ...meal });
     }
   }
-  return [...existing, ...added];
+  return merged;
 }
