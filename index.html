@@ -11,7 +11,7 @@
   <link rel="apple-touch-icon" href="./assets/icon-192.png">
   <link rel="manifest" href="./manifest.webmanifest" crossorigin="use-credentials">
   <link rel="stylesheet" href="./styles.css">
-  <script type="module" src="./app.mjs"></script>
+  <script type="module" src="./app.js"></script>
 </head>
 <body>
   <header class="masthead">
@@ -45,15 +45,6 @@
       </div>
     </section>
     <div class="workspace">
-      <section class="panel log" aria-labelledby="log-title">
-        <div class="panel-heading"><h2 id="log-title">Meal log</h2><span id="meal-count">0 meals</span></div>
-        <ol id="meal-list" class="meals"></ol>
-        <div id="empty" class="empty">
-          <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5 16h22a11 11 0 0 1-22 0Zm-2 0h26M12 28h8M11 11c-3-3 3-4 0-7m6 7c-3-3 3-4 0-7m6 7c-3-3 3-4 0-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
-          <h3>No meals logged</h3>
-          <p>Add a meal or import your log to see this day’s totals.</p>
-        </div>
-      </section>
       <section class="panel editor" aria-labelledby="editor-title">
         <div class="panel-heading"><h2 id="editor-title">Add a meal</h2></div>
         <form id="meal-form">
@@ -64,11 +55,11 @@
             <div class="nutrients">
               <div>
                 <label>Calories (kcal)<input id="meal-calories" type="number" min="0" max="100000" step="any" inputmode="decimal" placeholder="Unknown"></label>
-                <label class="checkbox"><input type="checkbox" id="estimated-calories"> Estimated</label>
+                <label class="checkbox"><input type="checkbox" id="estimated-calories"> Estimated calories</label>
               </div>
               <div>
                 <label>Protein (g)<input id="meal-protein" type="number" min="0" max="10000" step="any" inputmode="decimal" placeholder="Unknown"></label>
-                <label class="checkbox"><input type="checkbox" id="estimated-protein"> Estimated</label>
+                <label class="checkbox"><input type="checkbox" id="estimated-protein"> Estimated protein</label>
               </div>
             </div>
             <p class="hint">Leave unknown amounts blank. They won’t count as zero.</p>
@@ -78,6 +69,15 @@
             </div>
           </fieldset>
         </form>
+      </section>
+      <section class="panel log" aria-labelledby="log-title">
+        <div class="panel-heading"><h2 id="log-title">Meal log</h2><span id="meal-count">0 meals</span></div>
+        <ol id="meal-list" class="meals"></ol>
+        <div id="empty" class="empty">
+          <svg width="34" height="34" viewBox="0 0 32 32" fill="none" aria-hidden="true"><path d="M5 16h22a11 11 0 0 1-22 0Zm-2 0h26M12 28h8M11 11c-3-3 3-4 0-7m6 7c-3-3 3-4 0-7m6 7c-3-3 3-4 0-7" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <h3>No meals logged</h3>
+          <p>Add a meal or import your log. A different browser starts empty unless you import a backup.</p>
+        </div>
       </section>
     </div>
     <footer>
