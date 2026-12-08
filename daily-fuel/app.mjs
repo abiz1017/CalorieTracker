@@ -2,10 +2,16 @@ import { dateKey, shiftDay, parseDate, normalizeMeal, summarize, parseImport, re
 
 const $ = id => document.getElementById(id);
 const storageKey = 'daily-fuel.meals.v1';
+const dateStorageKey = 'daily-fuel.selected-date';
 const number = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
 let meals = [];
-let date = dateKey();
+let date = initialDate();
 let editingId = null;
+
+function initialDate() {
+  try { return parseDate(sessionStorage.getItem(dateStorageKey)); }
+  catch { return dateKey(); }
+}
 
 function notify(message) {
   $('notice').textContent = message;
@@ -115,6 +121,7 @@ function startEdit(meal) {
 
 function navigate(next) {
   date = next;
+  try { sessionStorage.setItem(dateStorageKey, date); } catch { /* Date selection still works without storage. */ }
   resetEditor();
   notify('');
   render();
@@ -189,6 +196,7 @@ $('import-form').addEventListener('submit', async event => {
     const added = next.length - previous.length;
     const replaced = previous.filter((meal, index) => meal !== next[index]);
     const updated = replaced.length;
+    const skipped = incoming.meals.length - added - updated;
     const replacesEditedMeal = replaced.some(meal => meal.id === editingId);
     const conflicts = countConflictingAdds(previous, next.slice(previous.length));
     if (conflicts) {
@@ -209,8 +217,9 @@ $('import-form').addEventListener('submit', async event => {
     const result = [
       added ? `Imported ${added} ${added === 1 ? 'meal' : 'meals'}.` : '',
       updated ? `Updated ${updated} ${updated === 1 ? 'meal' : 'meals'}.` : '',
+      skipped ? `Skipped ${skipped} ${skipped === 1 ? 'repeat' : 'repeats'}.` : '',
     ].filter(Boolean).join(' ');
-    notify(result || 'These meals are already in this browser.');
+    notify(result);
   } catch (error) {
     $('import-error').textContent = error.name === 'SyntaxError' ? 'That is not a valid Daily Fuel JSON backup.'
       : error.name === 'QuotaExceededError' || error.name === 'SecurityError' ? 'Could not save to browser storage.'
